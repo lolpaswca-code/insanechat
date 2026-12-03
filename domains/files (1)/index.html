@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>insane chat</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff8a00'/%3E%3Cstop offset='1' stop-color='%238b2fff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2315111f'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-family='Arial' font-weight='900' font-style='italic' font-size='44' fill='url(%23g)'%3Ei%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #15111f;
+    --rail: #0e0a16;
+    --panel: #1e1730;
+    --line: #34294d;
+    --text: #efe9fa;
+    --muted: #9c8fb8;
+    --orange: #ff8a1f;
+    --purple: #9b4dff;
+    --ink: #1f1204;
+    --danger: #ff6b5e;
+    --ok: #5fd39a;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- wordmark ---------- */
+  .wordmark { display: block; width: 100%; height: auto; overflow: visible;
+    filter: drop-shadow(0 2px 10px rgba(255,138,0,.28)) drop-shadow(0 4px 18px rgba(155,77,255,.35)); }
+
+  /* ---------- buttons and fields ---------- */
+  .btn { background: var(--orange); color: var(--ink); border: 0; border-radius: 7px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  .btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .btn.danger { background: var(--danger); }
+  .btn.small { padding: 4px 9px; font-size: 12.5px; }
+  .icon-btn { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 3px 7px; border-radius: 5px; }
+  .icon-btn:hover { color: var(--text); background: rgba(255,255,255,.08); }
+  input, textarea, select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+
+  /* ---------- auth ---------- */
+  #auth { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+  .auth-card { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+  .auth-card .tag { margin: 10px 0 18px; color: var(--muted); text-align: center; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bg); padding: 4px; border-radius: 9px; margin-bottom: 18px; }
+  .tabs button { border: 0; background: none; padding: 8px; border-radius: 6px; color: var(--muted); font-weight: 600; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .auth-card input { width: 100%; margin-bottom: 14px; }
+  .auth-card .btn { width: 100%; padding: 10px; }
+  #auth-error { color: var(--danger); font-size: 13px; min-height: 18px; margin: -4px 0 10px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 14px 0 0; text-align: center; line-height: 1.4; }
+
+  /* ---------- app layout ---------- */
+  #app { display: grid; grid-template-columns: 250px 1fr 220px; height: 100dvh; }
+  aside { background: var(--rail); display: flex; flex-direction: column; min-height: 0; }
+  #channels-pane { border-right: 1px solid var(--line); }
+  #members-pane { border-left: 1px solid var(--line); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .brand { padding: 18px 16px 4px; }
+  .count { padding: 0 16px 8px; color: var(--muted); font-size: 12px; }
+  .pane-title { padding: 12px 16px 6px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .list { overflow-y: auto; padding: 0 8px 8px; flex: 1; min-height: 0; }
+
+  .chan { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 10px; margin: 1px 0; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--muted); cursor: pointer; }
+  .chan:hover { background: rgba(255,255,255,.05); color: var(--text); }
+  .chan[aria-current="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--orange); }
+  .chan .hash { margin-right: 6px; font-weight: 400; }
+  .badge { background: var(--orange); color: var(--ink); border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
+  #new-channel { display: flex; gap: 6px; padding: 0 8px 10px; }
+  #new-channel input { flex: 1; min-width: 0; padding: 6px 8px; }
+
+  .me { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: #0a0711; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+  .dot.off { background: var(--danger); }
+  .me .who-wrap { min-width: 0; flex: 1; }
+  .me .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .me .state { color: var(--muted); font-size: 11.5px; }
+
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: var(--purple); color: #fff; vertical-align: middle; }
+  .pill.owner { background: linear-gradient(90deg, var(--orange), var(--purple)); }
+  .pill.ban { background: var(--danger); color: var(--ink); }
+
+  /* ---------- channel header ---------- */
+  header.top { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  header.top h2 { margin: 0; font-size: 16px; }
+  header.top .hash { color: var(--muted); font-size: 16px; }
+  .chip { font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px; }
+  .chip.warn { border-color: var(--orange); }
+  header.top .spacer { flex: 1; }
+
+  /* ---------- messages ---------- */
+  #messages { flex: 1; overflow-y: auto; padding: 12px 20px; min-height: 0; }
+  .empty { color: var(--muted); padding: 40px 0; max-width: 46ch; line-height: 1.5; }
+  .msg { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 2px 6px; margin: 12px -6px 0; border-radius: 6px; }
+  .msg.cont { margin-top: 0; }
+  .msg:hover { background: rgba(255,255,255,.03); }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+  .meta { display: flex; align-items: baseline; gap: 8px; }
+  .who { font-weight: 600; }
+  time { color: var(--muted); font-size: 12px; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; max-width: 75ch; }
+  .del { position: absolute; right: 6px; top: 2px; display: none; }
+  .msg:hover .del, .del:focus-visible { display: block; }
+
+  /* ---------- composer ---------- */
+  footer { padding: 0 20px 14px; }
+  .notice { min-height: 20px; color: var(--orange); font-size: 12.5px; padding: 2px 2px 0; }
+  .typing { height: 18px; color: var(--muted); font-size: 12.5px; padding: 0 2px; }
+  .composer { display: flex; gap: 8px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .composer:focus-within { border-color: var(--orange); }
+  .composer textarea { flex: 1; resize: none; background: none; border: 0; outline: 0; max-height: 140px; min-height: 24px; line-height: 1.4; padding: 4px 6px; }
+
+  .member { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; }
+  .member .av { width: 28px; height: 28px; font-size: 13px; flex: none; }
+  .member .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- dialogs ---------- */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(680px, calc(100% - 24px)); max-height: 88dvh; }
+  dialog::backdrop { background: rgba(5,3,10,.7); }
+  .dlg { padding: 20px 22px; overflow-y: auto; max-height: 88dvh; }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .dlg h2 { margin: 0; font-size: 18px; }
+  .dlg h3 { margin: 22px 0 10px; font-size: 14px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1; min-width: 150px; }
+  .row input, .row select { width: 100%; }
+  .help { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; line-height: 1.4; }
+  .arow { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .ainfo { min-width: 0; }
+  .ainfo .nm { font-weight: 600; margin-right: 6px; }
+  .ainfo .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  #adm-search { width: 100%; }
+  #ban-form textarea { width: 100%; min-height: 70px; resize: vertical; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  #toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: #3a1f24; border: 1px solid var(--danger); padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 10; max-width: calc(100% - 24px); }
+
+  @media (max-width: 860px) { #app { grid-template-columns: 200px 1fr; } #members-pane { display: none; } }
+  @media (max-width: 560px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } #channels-pane { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38dvh; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<section id="auth">
+  <div class="auth-card">
+    <div id="auth-mark"></div>
+    <p class="tag">Log in or create an account to start chatting.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-login" aria-selected="true">Log in</button>
+      <button type="button" role="tab" id="tab-register" aria-selected="false">Create account</button>
+    </div>
+    <form id="auth-form">
+      <label for="a-user">Username</label>
+      <input id="a-user" autocomplete="username" maxlength="20" required>
+      <label for="a-pass">Password</label>
+      <input id="a-pass" type="password" autocomplete="current-password" maxlength="128" required>
+      <div id="confirm-wrap" hidden>
+        <label for="a-pass2">Confirm password</label>
+        <input id="a-pass2" type="password" autocomplete="new-password" maxlength="128">
+      </div>
+      <div id="auth-error" role="alert"></div>
+      <button class="btn" id="auth-submit" type="submit">Log in</button>
+    </form>
+    <p class="hint" id="reg-hint" hidden>Usernames are 3 to 20 letters, numbers, _ or -. Passwords need at least 8 characters.</p>
+    <p class="hint" id="owner-hint" hidden>This server has no accounts yet, so the first account you create becomes the owner.</p>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <aside id="channels-pane">
+    <div class="brand" id="side-mark"></div>
+    <div class="count" id="online-count"></div>
+    <div class="pane-title"><span>Channels</span><button class="icon-btn" id="add-channel" title="Create a channel" aria-label="Create a channel" hidden>+</button></div>
+    <form id="new-channel" hidden autocomplete="off">
+      <input id="new-channel-input" placeholder="channel-name" maxlength="24" aria-label="New channel name">
+      <button class="btn small" type="submit">Add</button>
+    </form>
+    <nav class="list" id="channel-list" aria-label="Channels"></nav>
+    <div class="me">
+      <span class="dot" id="conn-dot"></span>
+      <div class="who-wrap"><span class="name" id="me-name"></span><span class="state" id="conn-state">Connected</span></div>
+      <button class="icon-btn" id="open-admin" title="Admin panel" aria-label="Admin panel" hidden>&#9881;</button>
+      <button class="icon-btn" id="logout" title="Log out" aria-label="Log out">&#x23FB;</button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <span class="hash">#</span><h2 id="channel-title"></h2>
+      <span id="chips" style="display:contents"></span>
+      <span class="spacer"></span>
+      <button class="btn ghost small" id="chan-settings-btn" hidden>Channel settings</button>
+    </header>
+    <div id="messages" aria-live="polite"></div>
+    <footer>
+      <div class="notice" id="notice" role="status"></div>
+      <div class="typing" id="typing"></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" maxlength="2000" aria-label="Message"></textarea>
+        <button class="btn" id="send" type="submit" disabled>Send</button>
+      </form>
+    </footer>
+  </main>
+
+  <aside id="members-pane">
+    <div class="pane-title">Online now</div>
+    <div class="list" id="member-list"></div>
+  </aside>
+</div>
+
+<dialog id="admin-dialog">
+  <div class="dlg">
+    <div class="dlg-head"><h2>Admin panel</h2><button class="icon-btn" id="admin-close" aria-label="Close">&times;</button></div>
+    <h3 style="margin-top:8px">Settings for #<span id="adm-channel"></span></h3>
+    <form id="chan-settings">
+      <div class="row">
+        <div>
+          <label for="s-slow">Slowmode (seconds between messages)</label>
+          <input id="s-slow" type="number" min="0" max="21600" value="0">
+        </div>
+        <div>
+          <label for="s-age">Minimum account age to chat</label>
+          <div style="display:flex;gap:6px">
+            <input id="s-age" type="number" min="0" value="0">
+            <select id="s-unit" aria-label="Unit"><option value="1">minutes</option><option value="60">hours</option><option value="1440">days</option></select>
+          </div>
+        </div>
+        <button class="btn" type="submit">Save</button>
+      </div>
+      <p class="help">Set either to 0 to turn it off. Admins and the owner are never limited by these settings.</p>
+    </form>
+    <h3>Accounts</h3>
+    <input id="adm-search" placeholder="Search accounts" aria-label="Search accounts">
+    <div id="adm-users"></div>
+  </div>
+</dialog>
+
+<dialog id="ban-dialog">
+  <form class="dlg" id="ban-form">
+    <div class="dlg-head"><h2>Ban <span id="ban-name"></span></h2></div>
+    <label for="ban-reason">Reason (shown to them)</label>
+    <textarea id="ban-reason" maxlength="200"></textarea>
+    <div class="dlg-actions">
+      <button class="btn ghost" type="button" id="ban-cancel">Cancel</button>
+      <button class="btn danger" type="submit">Ban account</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const TOKEN_KEY = 'insane_token';
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+let ws = null, connected = false, reconnectDelay = 1000;
+let me = null;                 // { name, role, createdAt } once logged in
+let clockOffset = 0;           // server time minus our clock
+let channels = {}, settings = {}, current = 'general';
+let online = [], allUsers = [];
+const unread = {}, typingUntil = {}, slowUntil = {};
+let lastTypingSent = 0, authMode = 'login', pending = false, banTarget = null;
+
+const isStaff = () => !!me && (me.role === 'owner' || me.role === 'admin');
+const serverNow = () => Date.now() + clockOffset;
+const chanSettings = (c) => ({ slowmode: 0, minAgeMinutes: 0, ...(settings[c] || {}) });
+
+/* ---------- brand: "insane chat" in Arial with a per-letter bounce and an orange-purple gradient ---------- */
+let wmCount = 0;
+function wordmark(maxWidth) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const id = 'wm-grad-' + wmCount++;
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 470 100');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'insane chat');
+  svg.setAttribute('class', 'wordmark');
+  svg.style.maxWidth = maxWidth + 'px';
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="470" y2="0">
+        <stop offset="0" stop-color="#ff8a00"/><stop offset="0.5" stop-color="#ff4d8d"/><stop offset="1" stop-color="#8b2fff"/>
+      </linearGradient>
+    </defs>
+    <text x="6" y="74" textLength="458" lengthAdjust="spacingAndGlyphs"
+          rotate="-6 5 -4 6 -5 4 0 -5 6 -4 5"
+          font-family="Arial, Helvetica, sans-serif" font-size="84" font-weight="900" font-style="italic"
+          fill="url(#${id})" stroke="url(#${id})" stroke-width="2.5" stroke-linejoin="round">insane chat</text>`;
+  // y offsets per letter give the bouncy, unhinged baseline
+  svg.querySelector('text').setAttribute('y', '74 68 76 69 77 70 74 76 69 77 70');
+  return svg;
+}
+$('#auth-mark').append(wordmark(400));
+$('#side-mark').append(wordmark(190));
+
+/* ---------- helpers ---------- */
+const hue = (str) => { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+function avatar(name) {
+  const el = document.createElement('div');
+  el.className = 'av';
+  el.textContent = name[0].toUpperCase();
+  el.style.background = `hsl(${hue(name)} 40% 26%)`;
+  el.style.color = `hsl(${hue(name)} 70% 78%)`;
+  return el;
+}
+function rolePill(role) {
+  if (role !== 'owner' && role !== 'admin') return null;
+  const p = document.createElement('span');
+  p.className = 'pill ' + role;
+  p.textContent = role;
+  return p;
+}
+function fmtDur(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
+}
+const fmtSecs = (s) => (s % 3600 === 0 ? `${s / 3600}h` : s % 60 === 0 ? `${s / 60}m` : `${s}s`);
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 3500);
+}
+const send = (obj) => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+
+/* ---------- connection ---------- */
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  ws.onopen = () => {
+    reconnectDelay = 1000;
+    connected = true;
+    const token = store.get(TOKEN_KEY);
+    if (token) send({ type: 'resume', token });
+    setConnection(true);
+  };
+  ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  ws.onclose = () => {
+    connected = false;
+    setConnection(false);
+    setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 8000);
+  };
+}
+function setConnection(on) {
+  $('#conn-dot').classList.toggle('off', !on);
+  $('#conn-state').textContent = on ? 'Connected' : 'Reconnecting…';
+  gate();
+}
+function showAuth(message = '') {
+  me = null;
+  pending = false;
+  $('#app').hidden = true;
+  $('#auth').hidden = false;
+  $('#auth-error').textContent = message;
+  $('#auth-submit').disabled = false;
+}
+
+/* ---------- incoming events ---------- */
+function handle(m) {
+  switch (m.type) {
+    case 'hello':
+      $('#owner-hint').hidden = !m.firstRun;
+      break;
+
+    case 'auth':
+      store.set(TOKEN_KEY, m.token);
+      break;
+
+    case 'auth_error':
+      store.del(TOKEN_KEY);
+      showAuth(m.message);
+      break;
+
+    case 'init':
+      me = m.you;
+      clockOffset = m.now - Date.now();
+      channels = m.channels;
+      settings = m.settings;
+      online = m.users;
+      if (!channels[current]) current = Object.keys(channels)[0];
+      pending = false;
+      $('#auth').hidden = true;
+      $('#app').hidden = false;
+      $('#a-pass').value = ''; $('#a-pass2').value = '';
+      renderAll();
+      $('#input').focus();
+      break;
+
+    case 'message': {
+      const list = channels[m.channel] || (channels[m.channel] = []);
+      list.push(m.message);
+      if (list.length > 200) list.shift();
+      if (typingUntil[m.channel]) delete typingUntil[m.channel][m.message.author];
+      if (m.channel === current) { appendMessage(m.message, m.message.author === me.name); renderTyping(); }
+      else { unread[m.channel] = (unread[m.channel] || 0) + 1; renderChannels(); }
+      break;
+    }
+
+    case 'message_deleted': {
+      const list = channels[m.channel];
+      if (list) channels[m.channel] = list.filter((x) => x.id !== m.id);
+      if (m.channel === current) renderMessages();
+      break;
+    }
+
+    case 'channel_created':
+      channels[m.name] = channels[m.name] || [];
+      renderChannels();
+      if (m.by === me.name) switchChannel(m.name);
+      break;
+
+    case 'channel_settings':
+      settings[m.channel] = m.settings;
+      if (m.channel === current) { renderHeader(); gate(); }
+      break;
+
+    case 'presence':
+      online = m.users;
+      renderMembers();
+      break;
+
+    case 'role_changed':
+      me.role = m.role;
+      renderMe(); renderHeader(); renderMessages(); gate();
+      toast(m.role === 'user' ? 'You are no longer an admin.' : 'You are now an admin.');
+      break;
+
+    case 'typing':
+      (typingUntil[m.channel] ||= {})[m.user] = Date.now() + 3000;
+      if (m.channel === current) renderTyping();
+      break;
+
+    case 'admin_users':
+      allUsers = m.users;
+      renderAdminUsers();
+      break;
+
+    case 'banned':
+      store.del(TOKEN_KEY);
+      showAuth(`You were banned. Reason: ${m.reason}`);
+      break;
+
+    case 'kicked':
+      store.del(TOKEN_KEY);
+      showAuth('An admin removed you from the chat. Log in to come back.');
+      break;
+
+    case 'error':
+      if (m.code === 'slowmode') slowUntil[m.channel] = Date.now() + m.retryMs;
+      if (m.code === 'too_new') toast(`${m.message} You can chat here in ${fmtDur(m.retryMs)}.`);
+      else toast(m.message);
+      gate();
+      break;
+  }
+}
+
+/* ---------- rendering ---------- */
+function renderAll() { renderMe(); renderChannels(); renderMembers(); renderHeader(); renderMessages(); gate(); }
+
+function renderMe() {
+  const name = $('#me-name');
+  name.textContent = me.name + ' ';
+  const pill = rolePill(me.role);
+  if (pill) name.append(pill);
+  $('#open-admin').hidden = !isStaff();
+  $('#add-channel').hidden = !isStaff();
+  $('#chan-settings-btn').hidden = !isStaff();
+  if (!isStaff()) $('#new-channel').hidden = true;
+}
+
+function renderChannels() {
+  const box = $('#channel-list');
+  box.textContent = '';
+  for (const name of Object.keys(channels)) {
+    const b = document.createElement('button');
+    b.className = 'chan';
+    b.setAttribute('aria-current', name === current ? 'true' : 'false');
+    const label = document.createElement('span');
+    const hash = document.createElement('span');
+    hash.className = 'hash'; hash.textContent = '#';
+    label.append(hash, name);
+    b.append(label);
+    if (unread[name]) {
+      const badge = document.createElement('span');
+      badge.className = 'badge'; badge.textContent = unread[name] > 99 ? '99+' : unread[name];
+      b.append(badge);
+    }
+    b.onclick = () => switchChannel(name);
+    box.append(b);
+  }
+}
+
+function renderMembers() {
+  $('#online-count').textContent = `${online.length} online`;
+  const box = $('#member-list');
+  box.textContent = '';
+  const sorted = [...online].sort((a, b) => a.name.localeCompare(b.name));
+  for (const u of sorted) {
+    const row = document.createElement('div');
+    row.className = 'member';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = u.name === me.name ? `${u.name} (you)` : u.name;
+    row.append(avatar(u.name), n);
+    const pill = rolePill(u.role);
+    if (pill) row.append(pill);
+    box.append(row);
+  }
+}
+
+function renderHeader() {
+  $('#channel-title').textContent = current;
+  $('#input').placeholder = `Message #${current}`;
+  const s = chanSettings(current);
+  const chips = $('#chips');
+  chips.textContent = '';
+  const add = (text) => { const c = document.createElement('span'); c.className = 'chip warn'; c.textContent = text; chips.append(c); };
+  if (s.slowmode) add(`Slowmode ${fmtSecs(s.slowmode)}`);
+  if (s.minAgeMinutes) add(`Accounts ${fmtDur(s.minAgeMinutes * 60000)} old or older`);
+}
+
+function msgEl(m, cont) {
+  const el = document.createElement('div');
+  el.className = 'msg' + (cont ? ' cont' : '');
+  const body = document.createElement('div');
+  if (!cont) {
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const who = document.createElement('span');
+    who.className = 'who'; who.textContent = m.author; who.style.color = `hsl(${hue(m.author)} 70% 78%)`;
+    meta.append(who);
+    const pill = rolePill(m.role);
+    if (pill) meta.append(pill);
+    const t = document.createElement('time');
+    t.textContent = new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    meta.append(t);
+    body.append(meta);
+  }
+  const text = document.createElement('div');
+  text.className = 'text';
+  text.textContent = m.text;   // textContent keeps user input from running as HTML
+  body.append(text);
+  if (cont) { const sp = document.createElement('div'); el.append(sp); } else el.append(avatar(m.author));
+  el.append(body);
+  if (isStaff()) {
+    const d = document.createElement('button');
+    d.className = 'btn ghost small del';
+    d.textContent = 'Delete';
+    d.onclick = () => send({ type: 'delete_message', channel: current, id: m.id });
+    el.append(d);
+  }
+  return el;
+}
+const isCont = (prev, m) => prev && prev.author === m.author && m.ts - prev.ts < 5 * 60 * 1000;
+
+function renderMessages() {
+  const box = $('#messages');
+  box.textContent = '';
+  const list = channels[current] || [];
+  if (!list.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = `This is the start of #${current}. Send the first message.`;
+    box.append(e);
+    return;
+  }
+  let prev = null;
+  for (const m of list) { box.append(msgEl(m, isCont(prev, m))); prev = m; }
+  box.scrollTop = box.scrollHeight;
+}
+function appendMessage(m, force) {
+  const box = $('#messages');
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const list = channels[current];
+  if (list.length === 1) box.textContent = '';
+  box.append(msgEl(m, isCont(list[list.length - 2], m)));
+  if (nearBottom || force) box.scrollTop = box.scrollHeight;
+}
+function renderTyping() {
+  const now = Date.now();
+  const names = Object.entries(typingUntil[current] || {}).filter(([, t]) => t > now).map(([n]) => n);
+  $('#typing').textContent =
+    names.length === 0 ? '' :
+    names.length === 1 ? `${names[0]} is typing…` :
+    names.length === 2 ? `${names[0]} and ${names[1]} are typing…` : 'Several people are typing…';
+}
+
+// Enables or disables the composer based on account age, slowmode and connection.
+function gate() {
+  if (!me) return;
+  const s = chanSettings(current);
+  const input = $('#input'), btn = $('#send');
+  let note = '', blocked = false, waiting = false;
+  if (!isStaff()) {
+    const need = s.minAgeMinutes * 60000;
+    const age = serverNow() - me.createdAt;
+    if (need && age < need) {
+      blocked = true;
+      note = `Accounts must be ${fmtDur(need)} old to chat in #${current}. You can chat here in ${fmtDur(need - age)}.`;
+    } else if ((slowUntil[current] || 0) > Date.now()) {
+      waiting = true;
+      note = `Slowmode is on. You can send again in ${Math.ceil((slowUntil[current] - Date.now()) / 1000)}s.`;
+    }
+  }
+  input.disabled = blocked;
+  btn.disabled = blocked || waiting || !connected || !input.value.trim();
+  $('#notice').textContent = note;
+}
+setInterval(() => { renderTyping(); gate(); }, 1000);
+
+function switchChannel(name) {
+  current = name;
+  unread[name] = 0;
+  renderChannels(); renderHeader(); renderMessages(); renderTyping(); gate();
+  $('#input').focus();
+}
+
+/* ---------- auth form ---------- */
+function setMode(mode) {
+  authMode = mode;
+  $('#tab-login').setAttribute('aria-selected', mode === 'login');
+  $('#tab-register').setAttribute('aria-selected', mode === 'register');
+  $('#confirm-wrap').hidden = mode !== 'register';
+  $('#reg-hint').hidden = mode !== 'register';
+  $('#a-pass').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+  $('#auth-submit').textContent = mode === 'register' ? 'Create account' : 'Log in';
+  $('#auth-error').textContent = '';
+}
+$('#tab-login').onclick = () => setMode('login');
+$('#tab-register').onclick = () => setMode('register');
+
+$('#auth-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const username = $('#a-user').value.trim();
+  const password = $('#a-pass').value;
+  $('#auth-error').textContent = '';
+  if (authMode === 'register') {
+    if (password.length < 8) return ($('#auth-error').textContent = 'Passwords need at least 8 characters.');
+    if (password !== $('#a-pass2').value) return ($('#auth-error').textContent = 'Those passwords do not match.');
+  }
+  if (!connected) return ($('#auth-error').textContent = 'Not connected yet. Try again in a moment.');
+  pending = true;
+  $('#auth-submit').disabled = true;
+  send({ type: authMode, username, password });
+});
+
+$('#logout').onclick = () => {
+  send({ type: 'logout', token: store.get(TOKEN_KEY) });
+  store.del(TOKEN_KEY);
+  showAuth();
+};
+
+/* ---------- composer ---------- */
+$('#composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#input');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ type: 'message', channel: current, text });
+  const s = chanSettings(current);
+  if (s.slowmode && !isStaff()) slowUntil[current] = Date.now() + s.slowmode * 1000;
+  input.value = '';
+  autosize();
+  gate();
+});
+$('#input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$('#send').disabled) $('#composer').requestSubmit(); }
+});
+function autosize() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+$('#input').addEventListener('input', () => {
+  autosize();
+  gate();
+  const now = Date.now();
+  if (now - lastTypingSent > 2000) { lastTypingSent = now; send({ type: 'typing', channel: current }); }
+});
+
+/* ---------- channel creation (admins) ---------- */
+$('#add-channel').onclick = () => {
+  const f = $('#new-channel');
+  f.hidden = !f.hidden;
+  if (!f.hidden) $('#new-channel-input').focus();
+};
+$('#new-channel').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('#new-channel-input');
+  if (!input.value.trim()) return;
+  send({ type: 'create_channel', name: input.value });
+  input.value = '';
+  $('#new-channel').hidden = true;
+});
+
+/* ---------- admin panel ---------- */
+function openAdmin() {
+  $('#adm-channel').textContent = current;
+  const s = chanSettings(current);
+  $('#s-slow').value = s.slowmode;
+  const m = s.minAgeMinutes;
+  const unit = m && m % 1440 === 0 ? 1440 : m && m % 60 === 0 ? 60 : 1;
+  $('#s-unit').value = unit;
+  $('#s-age').value = m / unit;
+  $('#adm-search').value = '';
+  send({ type: 'admin_users' });
+  $('#admin-dialog').showModal();
+}
+$('#open-admin').onclick = openAdmin;
+$('#chan-settings-btn').onclick = openAdmin;
+$('#admin-close').onclick = () => $('#admin-dialog').close();
+
+$('#chan-settings').addEventListener('submit', (e) => {
+  e.preventDefault();
+  send({
+    type: 'set_channel',
+    channel: current,
+    slowmode: Math.max(0, parseInt($('#s-slow').value, 10) || 0),
+    minAgeMinutes: Math.max(0, Math.round((parseFloat($('#s-age').value) || 0) * parseInt($('#s-unit').value, 10))),
+  });
+  toast('Settings saved.');
+});
+
+const canMod = (u) => me.name !== u.name && (me.role === 'owner' ? u.role !== 'owner' : u.role === 'user');
+
+function adminRow(u) {
+  const row = document.createElement('div');
+  row.className = 'arow';
+  const info = document.createElement('div');
+  info.className = 'ainfo';
+  const nm = document.createElement('span');
+  nm.className = 'nm'; nm.textContent = u.name;
+  info.append(nm);
+  const pill = rolePill(u.role);
+  if (pill) info.append(pill, ' ');
+  if (u.ban) { const b = document.createElement('span'); b.className = 'pill ban'; b.textContent = 'banned'; info.append(b); }
+  const sub = document.createElement('div');
+  sub.className = 'sub';
+  sub.textContent = u.ban
+    ? `Banned by ${u.ban.by}: ${u.ban.reason}`
+    : `${u.online ? 'Online' : 'Offline'} · joined ${fmtDur(serverNow() - u.createdAt)} ago`;
+  info.append(sub);
+  row.append(info);
+
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn small ' + cls; b.textContent = label; b.onclick = fn; acts.append(b); };
+  if (me.role === 'owner' && u.role !== 'owner' && u.name !== me.name && !u.ban) {
+    btn(u.role === 'admin' ? 'Remove admin' : 'Make admin', 'ghost', () => send({ type: 'set_role', target: u.name, role: u.role === 'admin' ? 'user' : 'admin' }));
+  }
+  if (canMod(u)) {
+    if (u.ban) btn('Unban', 'ghost', () => send({ type: 'unban', target: u.name }));
+    else {
+      if (u.online) btn('Kick', 'ghost', () => send({ type: 'kick', target: u.name }));
+      btn('Ban', 'danger', () => { banTarget = u.name; $('#ban-name').textContent = u.name; $('#ban-reason').value = ''; $('#ban-dialog').showModal(); });
+    }
+  }
+  row.append(acts);
+  return row;
+}
+function renderAdminUsers() {
+  const q = $('#adm-search').value.trim().toLowerCase();
+  const box = $('#adm-users');
+  box.textContent = '';
+  for (const u of allUsers) if (!q || u.name.toLowerCase().includes(q)) box.append(adminRow(u));
+}
+$('#adm-search').addEventListener('input', renderAdminUsers);
+
+$('#ban-cancel').onclick = () => $('#ban-dialog').close();
+$('#ban-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  send({ type: 'ban', target: banTarget, reason: $('#ban-reason').value });
+  $('#ban-dialog').close();
+});
+
+setMode('login');
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "insane-chat",
+  "version": "1.0.0",
+  "description": "insane chat: real-time chat with accounts, admins, bans, slowmode and account-age gates",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
